@@ -76,8 +76,9 @@
         <div><label for="cidade">Cidade</label><input type="text" id="cidade" value="Brusque" autocomplete="off"></div>
         <div><label for="data">Data</label><input type="date" id="data"></div>
       </div>
-      <div>
-        <label>Assinatura</label>
+      <details class="det" id="detAss">
+        <summary>Editar assinatura</summary>
+        <div style="padding-top:14px">
         <div class="row" style="flex-wrap:wrap">
           <button class="btn s" id="btnDesenhar" type="button">Desenhar</button>
           <button class="btn s" id="btnUpload" type="button">Enviar imagem</button>
@@ -93,7 +94,8 @@
           <div class="row"><button class="btn s" id="ajPB" type="button">Preto e branco</button><button class="btn s" id="ajReset" type="button">Reposicionar</button></div>
           <p class="hint">No computador, também dá para arrastar a assinatura direto na pré-visualização.</p>
         </div>
-      </div>
+        </div>
+      </details>
       <details class="det" id="detCab">
         <summary>Editar cabeçalho do recibo</summary>
         <div class="body" style="padding:14px 0 0">
