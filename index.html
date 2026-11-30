@@ -6389,6 +6389,7 @@ function handleSalvosClick(e) {
   else if (action === 'json-orc') baixarOrcamentoJSON(id);
   else if (action === 'pdf-orc') baixarPDFSalvo(id);
   else if (action === 'json-con') baixarContratoJSON(id);
+  else if (action === 'recibo-con') abrirRecibo(btn);
   else if (action === 'toggle-aprovado-contrato') {
     if (!db) return;
     var statusAtual = btn.getAttribute('data-status') || (btn.getAttribute('data-aprovado') === 'true' ? 'assinado' : 'pendente');
@@ -7231,6 +7232,19 @@ function irParaEventoRef(ref) {
   }, 450);
 }
 
+// URL do gerador de recibo (mesma pasta do index; troque se hospedar em outro lugar)
+var RECIBO_URL = 'gerador-recibo.html';
+function abrirRecibo(btn) {
+  var q = new URLSearchParams({
+    nome:    btn.getAttribute('data-nome')    || '',
+    total:   btn.getAttribute('data-total')   || '',
+    entrada: btn.getAttribute('data-entrada') || '',
+    ev:      btn.getAttribute('data-ev')      || '',
+    dataev:  btn.getAttribute('data-dataev')  || ''
+  });
+  window.open(RECIBO_URL + '?' + q.toString(), '_blank');
+}
+
 function renderContratos(docs) {
   var lista = document.getElementById('contratos-lista');
   if (!lista) return;
@@ -7317,6 +7331,9 @@ function _renderContratosComEtapa(lista, docs, etapaMap) {
     card += '<button class="btn-salvo" data-action="abrir-contrato" data-id="' + id + '">Carregar</button>';
     var noPainel = !!etapa; // etapa existe no etapaMap → card já está no painel
     card += '<button class="btn-salvo' + (noPainel ? ' no-painel' : '') + '" data-action="enviar-painel" data-id="' + id + '" data-no-painel="' + (noPainel ? '1' : '0') + '" title="' + (noPainel ? 'Remover do painel' : 'Enviar para o painel') + '">Painel</button>';
+    var _totalRec = _temAjuste ? _valAjust : _valBase;
+    var _entRec = (doc.entrada_manual && doc.val_entrada) ? (parseBRL(doc.val_entrada) || 0) : Math.round(_valBase * 20) / 100;
+    card += '<button class="btn-salvo" data-action="recibo-con" data-id="' + id + '" data-nome="' + escHtml(doc.cli_nome || '') + '" data-total="' + _totalRec.toFixed(2) + '" data-entrada="' + _entRec.toFixed(2) + '" data-ev="' + escHtml(evento) + '" data-dataev="' + escHtml(dataFmt) + '" title="Gerar recibo">Recibo</button>';
     card += '<button class="btn-salvo" data-action="json-con" data-id="' + id + '">Baixar JSON</button>';
     card += '<button class="btn-salvo danger" data-action="excluir-contrato" data-id="' + id + '" data-nome="' + nomeEsc + '">Excluir</button>';
     card += '</div>';
