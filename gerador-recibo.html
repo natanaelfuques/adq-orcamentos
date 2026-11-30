@@ -48,7 +48,7 @@
   .det summary::after{content:'▸';float:right}.det[open] summary::after{content:'▾'}
   .det summary:hover{border-color:#484848;color:#ccc}
   .det[open] summary{border-color:var(--gold);color:var(--gold)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips[hidden]{display:none}
+.chips{display:flex;gap:6px;margin-top:8px}.chips .btn{flex:1;padding:9px 6px}.chips[hidden]{display:none}
   .toast{min-height:1.2em;font-size:.8rem;color:var(--gold-light);margin-top:10px}
   dialog{background:var(--surface);color:var(--text);border:1px solid var(--gold);border-radius:4px;padding:0;width:min(680px,94vw)}
   dialog::backdrop{background:rgba(0,0,0,.75)}
@@ -451,18 +451,18 @@ window.ReciboADQ = ReciboADQ;
     const t = num('total'), en = num('entrada'), suf = ((qs.get('ev') ? qs.get('ev') + ' - ' : '') + (qs.get('dataev') || '')).trim();
     $('recebidoDe').value = qs.get('nome') || '';
     const op = [];
+    if (t) op.push(['Total', t, 'Pagamento total ' + suf]);
     if (en) op.push(['Entrada', en, 'Entrada ' + suf]);
     if (en && t > en) op.push(['Restante', Math.round((t - en) * 100) / 100, 'Restante ' + suf]);
-    if (t) op.push(['Total', t, 'Pagamento total ' + suf]);
     const box = $('chips');
     op.forEach(([nome, v, ref]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn s';
-      b.textContent = nome + ' R$ ' + ReciboADQ.moeda(v);
+      b.textContent = nome; b.title = 'R$ ' + ReciboADQ.moeda(v);
       b.onclick = () => { setValor(v); $('referente').value = ref.trim(); box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
       box.appendChild(b);
     });
     box.hidden = !op.length;
-    if (op.length) box.lastChild.click();
+    if (op.length) box.firstChild.click();
   }
   syncCab(); syncAj(); draw();
 })();
