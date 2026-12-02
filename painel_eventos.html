@@ -858,6 +858,7 @@ header {
 .card-remove-btn { display: none; background: rgba(224,92,92,0.12); border: 1px solid rgba(224,92,92,0.45); color: #e05c5c; cursor: pointer; width: 26px; height: 26px; border-radius: 4px; padding: 0; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 6px; transition: all 0.15s; }
 .card-remove-btn:hover { background: #e05c5c; color: #fff; }
 .editor-mode .card-remove-btn { display: inline-flex; }
+.editor-mode .card-master-check { display: none !important; }
 
 .item-extra-tag {
   font-size: 0.85rem;
@@ -4220,7 +4221,14 @@ function _removerEventoPainel(evId) {
   var ev = _eventosCache ? _eventosCache[evId] : null;
   var nome = ev ? (ev.ev_nome || ev.nome || ev.cli_nome || 'este evento') : 'este evento';
   if (!confirm('Remover "' + nome + '" do painel de eventos?')) return;
+  var notaId = ev && ev.nota_id ? ev.nota_id : '';
   db.collection('eventos_campo').doc(evId).delete()
+    .then(function() {
+      // Nota continua em Salvos: libera a marca de "está no painel"
+      if (notaId) {
+        return db.collection('notas').doc(notaId).update({ no_painel: false, painel_id: null }).catch(function(){});
+      }
+    })
     .then(function() { _editorToast('Evento removido!'); })
     .catch(function(err) { _editorToast('Erro: ' + err.message, true); });
 }
