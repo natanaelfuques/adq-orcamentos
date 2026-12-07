@@ -5839,9 +5839,20 @@ function _contratoEscHtml(s) {
 function _contratoTextoHtml(s) {
   return _contratoEscHtml(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
 }
+// Parágrafos (§) numerados automaticamente: tira "§ 1º — " digitado/antigo e recoloca pela posição.
+// Cláusula com um único parágrafo fica sem "§".
+function _contratoSemParagrafo(p) {
+  return String(p == null ? '' : p).replace(/^\s*§\s*\d+\s*[º°ª]?\s*[—–-]\s*/, '');
+}
+function _contratoNormClausulas(lista) {
+  return (lista || []).map(function(c) {
+    return { titulo: c.titulo, quebra: !!c.quebra, paragrafos: (c.paragrafos || []).map(_contratoSemParagrafo) };
+  });
+}
 function _contratoClausulasHtml(lista) {
   return ((lista && lista.length) ? lista : _contratoClausulasAtuais()).map(function(c, i) {
-    var pars = (c.paragrafos || []).map(function(p) { return '<p class="cl-par">' + _contratoTextoHtml(p) + '</p>'; }).join('\n      ');
+    var ps = (c.paragrafos || []).map(_contratoSemParagrafo).filter(function(t) { return t.trim(); });
+    var pars = ps.map(function(t, j) { return '<p class="cl-par">' + (ps.length > 1 ? '§ ' + (j + 1) + 'º — ' : '') + _contratoTextoHtml(t) + '</p>'; }).join('\n      ');
     return '<div class="cl-fixed pg2' + (c.quebra ? ' page-break' : '') + '">\n      <p class="cl-titulo">CLÁUSULA ' + (i + 2) + 'ª — ' + _contratoEscHtml(c.titulo) + ':</p>\n      ' + pars + '\n    </div>';
   }).join('\n\n    ');
 }
@@ -10657,7 +10668,7 @@ function abrirModalConfiguracoes() {
       <!-- Aba Contrato -->
       <div id="cfg-panel-contrato" style="min-width:100%;padding:20px 22px 22px 22px;box-sizing:border-box;scroll-snap-align:start;overflow-y:auto;max-height:60vh;overscroll-behavior:contain">
         <div style="font-family:'Barlow Condensed',sans-serif;font-size:0.78rem;font-weight:700;color:#C8A94A;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Cláusulas do Contrato</div>
-        <div style="font-size:0.68rem;color:#555;line-height:1.5;margin-bottom:14px">A 1ª cláusula (serviços, evento e pagamento) é preenchida automaticamente. A numeração das demais é automática. Use *texto* para itálico.</div>
+        <div style="font-size:0.68rem;color:#555;line-height:1.5;margin-bottom:14px">A 1ª cláusula (serviços, evento e pagamento) é preenchida automaticamente. A numeração das cláusulas e dos parágrafos (§) é automática. Use *texto* para itálico.</div>
         <div id="ctr-lista"><div style="font-size:0.72rem;color:#555;font-style:italic">Carregando...</div></div>
         <button onclick="_ctrAddClausula()" style="width:100%;background:transparent;border:1px dashed #333;color:#777;padding:9px;border-radius:4px;font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.09em;cursor:pointer;margin:4px 0 14px">+ Nova cláusula</button>
         <div style="display:flex;gap:8px">
@@ -10749,9 +10760,11 @@ function _ctrRender() {
       h += '<input type="text" value="' + _ctrEsc(c.titulo) + '" oninput="_ctrSetTitulo(' + i + ',this.value)" style="' + _CTR_INP + '">';
       h += '<label style="display:flex;align-items:center;gap:7px;margin-top:10px;font-size:0.7rem;color:#888;cursor:pointer"><input type="checkbox" ' + (c.quebra ? 'checked ' : '') + 'onchange="_ctrSetQuebra(' + i + ',this.checked)"> Começar em nova página</label>';
       h += '<div style="' + _CTR_LBL + '">Parágrafos</div>';
+      var _multi = (c.paragrafos || []).length > 1;
       (c.paragrafos || []).forEach(function(p, j) {
         h += '<div style="display:flex;gap:6px;align-items:flex-start;margin-bottom:6px">' +
-             '<textarea oninput="_ctrSetPar(' + i + ',' + j + ',this.value);this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'" style="' + _CTR_INP + ';resize:none;overflow:hidden;line-height:1.5">' + _ctrEsc(p) + '</textarea>' +
+             (_multi ? '<span style="flex-shrink:0;min-width:30px;padding-top:9px;font-size:0.7rem;font-weight:700;color:#C8A94A">§ ' + (j + 1) + 'º</span>' : '') +
+             '<textarea oninput="_ctrSetPar(' + i + ',' + j + ',this.value);this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'" style="' + _CTR_INP + ';resize:none;overflow:hidden;line-height:1.5">' + _ctrEsc(_contratoSemParagrafo(p)) + '</textarea>' +
              '<button onclick="_ctrDelPar(' + i + ',' + j + ')" title="Remover parágrafo" style="' + _CTR_BTN + ';padding:5px 8px;flex-shrink:0">&#x2715;</button></div>';
       });
       h += '<button onclick="_ctrAddPar(' + i + ')" style="' + _CTR_BTN + ';margin-top:2px">+ Parágrafo</button>';
@@ -10804,7 +10817,7 @@ function _ctrSalvar() {
   var lista = [];
   _ctrEdit.forEach(function(c) {
     var t = (c.titulo || '').trim().replace(/:$/, '');
-    var ps = (c.paragrafos || []).map(function(p) { return (p || '').trim(); }).filter(Boolean);
+    var ps = (c.paragrafos || []).map(function(p) { return _contratoSemParagrafo(p).trim(); }).filter(Boolean);
     if (t && ps.length) lista.push({ titulo: t, quebra: !!c.quebra, paragrafos: ps });
   });
   if (!lista.length) { _ctrStatus('Adicione ao menos uma cláusula com título e texto.', '#e55'); return; }
@@ -10862,7 +10875,7 @@ function _ctrCtAbrir() {
         '<button onclick="_ctrCtFechar()" style="background:transparent;border:1px solid #333;color:#666;border-radius:4px;width:30px;height:30px;cursor:pointer;font-size:1rem;line-height:1;flex-shrink:0">&#x2715;</button>' +
       '</div>' +
       '<div style="padding:12px 22px 22px 22px;overflow-y:auto;max-height:70vh;overscroll-behavior:contain">' +
-        '<div style="font-size:0.68rem;color:#777;line-height:1.5;margin-bottom:14px">Vale só para este contrato. O modelo padrão não muda. Use *texto* para itálico.</div>' +
+        '<div style="font-size:0.68rem;color:#777;line-height:1.5;margin-bottom:14px">Vale só para este contrato. O modelo padrão não muda. A numeração das cláusulas e dos parágrafos (§) é automática. Use *texto* para itálico.</div>' +
         '<div id="ctr-ct-lista"></div>' +
         '<button onclick="_ctrAddClausula()" style="width:100%;background:transparent;border:1px dashed #333;color:#777;padding:9px;border-radius:4px;font-family:\'Barlow Condensed\',sans-serif;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.09em;cursor:pointer;margin:4px 0 14px">+ Nova cláusula</button>' +
         '<div style="display:flex;gap:8px">' +
@@ -10886,7 +10899,7 @@ function _ctrCtLimpar() {
   var lista = [];
   _ctrEdit.forEach(function(c) {
     var t = (c.titulo || '').trim().replace(/:$/, '');
-    var ps = (c.paragrafos || []).map(function(p) { return (p || '').trim(); }).filter(Boolean);
+    var ps = (c.paragrafos || []).map(function(p) { return _contratoSemParagrafo(p).trim(); }).filter(Boolean);
     if (t && ps.length) lista.push({ titulo: t, quebra: !!c.quebra, paragrafos: ps });
   });
   return lista;
@@ -10905,7 +10918,7 @@ function _ctrCtAplicar() {
     return;
   }
   // Se ficou igual ao modelo atual, não guarda cópia
-  var igual = JSON.stringify(lista) === JSON.stringify(_contratoClausulasAtuais());
+  var igual = JSON.stringify(lista) === JSON.stringify(_contratoNormClausulas(_contratoClausulasAtuais()));
   _ctrCtDefinir(igual ? null : lista);
   _ctrCtFechar();
   _ctrCtRegerar();
