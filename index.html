@@ -2491,8 +2491,12 @@ Revestimento</textarea>
 
   <!-- ÁREA DO PDF GERADO -->
   <div id="preview-area">
-    <div class="preview-toolbar">
+    <div class="preview-toolbar" style="flex-wrap:wrap;gap:8px">
       <span id="orc-preview-label" onclick="togglePreviaOrcamento()" style="cursor:pointer;user-select:none">▲ Pré-visualização do orçamento</span>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end">
+        <label style="display:flex;align-items:center;gap:5px;font-size:0.7rem;color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none"><input type="checkbox" class="pv-quebras-chk" onchange="_pvToggle(this.checked)" checked> Quebras de página</label>
+        <label style="display:flex;align-items:center;gap:5px;font-size:0.7rem;color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none"><input type="checkbox" id="orc-sem-rodape" onchange="_rodapeOrcToggle(this.checked)"> Sem rodapé</label>
+      </div>
     </div>
     <iframe id="pdf-frame"></iframe>
     <button class="btn-download" onclick="imprimirPDF()">Imprimir / Baixar PDF</button>
@@ -2777,9 +2781,10 @@ Revestimento</textarea>
   <button class="btn-gerar" onclick="gerarContrato()">Gerar Contrato</button>
 
   <div id="preview-area-contrato" style="display:none;margin-top:24px">
-    <div class="preview-toolbar">
+    <div class="preview-toolbar" style="flex-wrap:wrap;gap:8px">
       <span id="contrato-preview-label" onclick="togglePreviaContrato()" style="cursor:pointer;user-select:none">▲ Pré-visualização do contrato</span>
-      <div style="display:flex;align-items:center;gap:8px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+        <label style="display:flex;align-items:center;gap:5px;font-size:0.7rem;color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none"><input type="checkbox" class="pv-quebras-chk" onchange="_pvToggle(this.checked)" checked> Quebras de página</label>
         <span id="ctr-ct-badge" style="display:none;font-size:0.62rem;font-weight:700;color:var(--gold);border:1px solid var(--gold);border-radius:3px;padding:1px 6px">Editado</span>
         <label style="display:flex;align-items:center;gap:5px;font-size:0.7rem;color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none"><input type="checkbox" id="ctr-sem-rodape" onchange="_rodapeToggle(this.checked)"> Sem rodapé</label>
         <button type="button" onclick="_ctrCtAbrir()" style="background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:4px;padding:6px 12px;font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;cursor:pointer;white-space:nowrap">Editar este contrato</button>
@@ -3684,6 +3689,7 @@ function salvarOrcamentoCompleto() {
       }
     });
   }
+  base.sem_rodape = !!window._orcSemRodape;
   if (base.inc_detalhado) {
     const itens = base.detItens.filter(it => it.inc);
     if (itens.length) opcoes.push({
@@ -3749,7 +3755,8 @@ function salvarDadosOrcamento() {
       val:    document.getElementById('det_val'+i)?.value || '',
       inc:    document.getElementById('inc_det'+i)?.checked || false
     })),
-    cenica_preco: document.getElementById('cenica_preco')?.value || '50,00'
+    cenica_preco: document.getElementById('cenica_preco')?.value || '50,00',
+    sem_rodape: !!window._orcSemRodape
   };
   const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
   const url  = URL.createObjectURL(blob);
@@ -3919,6 +3926,7 @@ carregarOrcamentoEditavel._processar = function(d) {
           set('pg'+n+'_desc',   pg.desc);
         });
       }
+      _rodapeOrcDefinir(!!d.sem_rodape);
       // Switch to correct tab
       if (d.inc_detalhado) switchServ('detalhado'); else switchServ('pacotes');
 
@@ -4187,7 +4195,7 @@ function gerarOrcamento() {
     incCliente, incOpcoes, incPagamento,
     incOp1, incOp2, incOp3,
     incDetalhado, detItens, detValor,
-    desc1, desc2, desc3, v1, v2, v3, pg });
+    desc1, desc2, desc3, v1, v2, v3, pg, semRodape: !!window._orcSemRodape });
 
   const iframe = document.getElementById('pdf-frame');
   iframe.srcdoc = html;
@@ -4222,7 +4230,7 @@ function imprimirPDF() {
   }
 }
 
-function buildDocHTML({ nome, evento, local, pessoas, dataFmt, dataEvento, multidiaOrc, dataFimOrc, incCliente, incOpcoes, incPagamento, incOp1, incOp2, incOp3, incDetalhado, detItens, detValor, desc1, desc2, desc3, v1, v2, v3, pg }) {
+function buildDocHTML({ nome, evento, local, pessoas, dataFmt, dataEvento, multidiaOrc, dataFimOrc, incCliente, incOpcoes, incPagamento, incOp1, incOp2, incOp3, incDetalhado, detItens, detValor, desc1, desc2, desc3, v1, v2, v3, pg, semRodape }) {
   const linhas = (txt) => txt.split('\n')
     .filter(l => l.trim())
     .map(l => `<li>${l.replace(/^[•\-]\s*/, '')}</li>`)
@@ -4388,9 +4396,9 @@ function buildDocHTML({ nome, evento, local, pessoas, dataFmt, dataEvento, multi
   </div>` : ''}
 
   </div><!-- /page-content -->
-  <div class="doc-footer">
+  ${semRodape ? '' : `<div class="doc-footer">
     <strong>(47) 99153-6771</strong> &nbsp;•&nbsp; @audiodequalidade &nbsp;•&nbsp; Facebook.com/audiodequalidade &nbsp;•&nbsp; Este orçamento é válido por 7 dias.
-  </div>
+  </div>`}
 
 </div>
 </div>
@@ -6628,6 +6636,7 @@ function coletarDadosOrcamento() {
 
   return Object.assign(base, {
     nome: nome,
+    sem_rodape: !!window._orcSemRodape,
     evento: base.tipo_evento,
     local: base.local_evento,
     local_evento_maps: base.local_evento_maps || '',
@@ -6792,7 +6801,8 @@ function baixarPDFSalvo(id) {
       incDetalhado: !!d.inc_detalhado, detItens: detItens, detValor: formatBRL(detTotal),
       desc1: (d.desc1 || '').trim(), desc2: (d.desc2 || '').trim(), desc3: (d.desc3 || '').trim(),
       v1: formatBRL(parseBRL(d.valor1 || '0')), v2: formatBRL(parseBRL(d.valor2 || '0')), v3: formatBRL(parseBRL(d.valor3 || '0')),
-      pg: pg
+      pg: pg,
+      semRodape: !!d.sem_rodape
     });
 
     // iframe invisível só para imprimir (não mexe na tela de orçamento)
@@ -10855,6 +10865,95 @@ function _ctrRestaurar() {
   db.collection('config').doc('contrato').delete().then(fim)
     .catch(function(e) { _ctrStatus('Erro: ' + e.message, '#e55'); });
 }
+
+// ── RODAPÉ DO ORÇAMENTO (opção por orçamento) ───────────────────────────────────
+window._orcSemRodape = window._orcSemRodape || false;
+
+function _rodapeOrcDefinir(v) {
+  window._orcSemRodape = !!v;
+  var c = document.getElementById('orc-sem-rodape');
+  if (c) c.checked = !!v;
+}
+
+function _rodapeOrcToggle(v) {
+  window._orcSemRodape = !!v;
+  var fr = document.getElementById('pdf-frame');
+  if (fr && fr.srcdoc) gerarOrcamento();
+}
+
+// ── PRÉ-VISUALIZAÇÃO: LINHAS DE QUEBRA DE PÁGINA (aproximado) ───────────────────
+// Só na tela: as linhas e espaçadores somem na impressão/PDF e não entram no srcdoc
+// (Autentique e PDF usam o HTML original). Cálculo para A4 com margem padrão ~10 mm
+// e redução automática do navegador (conteúdo de 210 mm encolhido p/ caber em 190 mm).
+var _PV_H = 1157.7; // altura útil de uma página, em px do documento
+window._pvQuebras = (function() { try { return localStorage.getItem('adq_pv_quebras') !== '0'; } catch (e) { return true; } })();
+
+function _pvQuebrasAplicar(frameId) {
+  var fr = document.getElementById(frameId);
+  if (!fr) return;
+  var doc;
+  try { doc = fr.contentDocument; } catch (e) { return; }
+  if (!doc || !doc.body || !doc.head) return;
+  doc.querySelectorAll('.pv-guia').forEach(function(n) { n.remove(); });
+  var antigo = doc.getElementById('pv-style'); if (antigo) antigo.remove();
+  if (!window._pvQuebras || !fr.srcdoc) return;
+
+  var st = doc.createElement('style');
+  st.id = 'pv-style';
+  st.textContent = '@media print { .pv-guia { display: none !important; } } .pv-guia { pointer-events: none; }';
+  doc.head.appendChild(st);
+
+  var H = _PV_H;
+  var topo = function(el) { return el.getBoundingClientRect().top + (doc.defaultView.pageYOffset || 0); };
+
+  // Quebras forçadas (ex.: cláusulas que começam em nova página): empurra até o início da próxima página
+  doc.querySelectorAll('.page-break').forEach(function(el) {
+    var sp = doc.createElement('div');
+    sp.className = 'pv-guia';
+    sp.style.cssText = 'height:0;margin:0;padding:0;border:0;';
+    el.parentNode.insertBefore(sp, el);
+    for (var k = 0; k < 4; k++) {
+      var r = topo(el) % H;
+      if (r < 0.5 || H - r < 0.5) break;
+      sp.style.height = ((parseFloat(sp.style.height) || 0) + (H - r)) + 'px';
+    }
+  });
+
+  var total = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+  for (var n = 1; n * H < total - 4; n++) {
+    var g = doc.createElement('div');
+    g.className = 'pv-guia';
+    g.style.cssText = 'position:absolute;left:0;right:0;top:' + (n * H) + 'px;height:0;border-top:1px dashed #e5484d;z-index:99999;';
+    g.innerHTML = '<span style="position:absolute;right:6px;top:3px;font:600 9px/1 Arial,sans-serif;color:#e5484d;background:#fff;padding:2px 5px;border-radius:2px;border:1px solid #e5484d">Página ' + (n + 1) + '</span>';
+    doc.body.appendChild(g);
+  }
+}
+
+function _pvAplicarTodos() {
+  ['pdf-frame', 'pdf-frame-contrato'].forEach(_pvQuebrasAplicar);
+}
+
+function _pvToggle(v) {
+  window._pvQuebras = !!v;
+  try { localStorage.setItem('adq_pv_quebras', v ? '1' : '0'); } catch (e) {}
+  document.querySelectorAll('.pv-quebras-chk').forEach(function(c) { c.checked = !!v; });
+  _pvAplicarTodos();
+}
+
+(function() {
+  function init() {
+    document.querySelectorAll('.pv-quebras-chk').forEach(function(c) { c.checked = !!window._pvQuebras; });
+    ['pdf-frame', 'pdf-frame-contrato'].forEach(function(id) {
+      var fr = document.getElementById(id);
+      if (!fr) return;
+      fr.addEventListener('load', function() {
+        _pvQuebrasAplicar(id);
+        try { fr.contentDocument.fonts.ready.then(function() { _pvQuebrasAplicar(id); }); } catch (e) {}
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
 
 // ── RODAPÉ DO CONTRATO (opção por contrato) ─────────────────────────────────────
 window._contratoSemRodape = window._contratoSemRodape || false;
