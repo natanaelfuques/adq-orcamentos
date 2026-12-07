@@ -2781,6 +2781,7 @@ Revestimento</textarea>
       <span id="contrato-preview-label" onclick="togglePreviaContrato()" style="cursor:pointer;user-select:none">▲ Pré-visualização do contrato</span>
       <div style="display:flex;align-items:center;gap:8px">
         <span id="ctr-ct-badge" style="display:none;font-size:0.62rem;font-weight:700;color:var(--gold);border:1px solid var(--gold);border-radius:3px;padding:1px 6px">Editado</span>
+        <label style="display:flex;align-items:center;gap:5px;font-size:0.7rem;color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none"><input type="checkbox" id="ctr-sem-rodape" onchange="_rodapeToggle(this.checked)"> Sem rodapé</label>
         <button type="button" onclick="_ctrCtAbrir()" style="background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:4px;padding:6px 12px;font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;cursor:pointer;white-space:nowrap">Editar este contrato</button>
       </div>
     </div>
@@ -4014,6 +4015,7 @@ function carregarOrcamentoJSON(input) {
 }
 carregarOrcamentoJSON._processar = function(d) {
   _ctrCtDefinir(null);
+  _rodapeDefinir(false);
   _orcDados = d;
   _contratoDados = null;
   var lbl = document.getElementById('orc_opcoes_label');
@@ -5566,6 +5568,7 @@ function preencherContratoDados() {
   if (!d) return;
   _currentOrcRef = d.orc_ref || '';
   _ctrCtDefinir(d.clausulas_custom || null);
+  _rodapeDefinir(!!d.sem_rodape);
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
   set('cli_nome',   d.cli_nome);
   set('cli_doc',    d.cli_doc);
@@ -5699,7 +5702,7 @@ function gerarContrato() {
   if (cliEmail) cliLinha += `, e-mail: ${cliEmail}`;
   if (cliFone) cliLinha += `, contato: ${cliFone}`;
   const dataEntradaVal = document.getElementById('data_entrada') ? document.getElementById('data_entrada').value : '';
-  const contratoHTML = buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, evLocal, evData, evDataFim, evMultidia: _evMultidia, evIni, evFim, valTotal, servicos, pgto: pgtoTexto(), dataEntrada: dataEntradaVal, emitente: getEmitente(), clausulas: window._contratoOverride || null });
+  const contratoHTML = buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, evLocal, evData, evDataFim, evMultidia: _evMultidia, evIni, evFim, valTotal, servicos, pgto: pgtoTexto(), dataEntrada: dataEntradaVal, emitente: getEmitente(), clausulas: window._contratoOverride || null, semRodape: !!window._contratoSemRodape });
   const iframe = document.getElementById('pdf-frame-contrato');
   iframe.srcdoc = contratoHTML;
   document.getElementById('preview-area-contrato').style.display = 'block';
@@ -5864,7 +5867,7 @@ function _contratoCarregarClausulas() {
   }).catch(function() {});
 }
 
-function buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, evLocal, evData, evDataFim, evMultidia, evIni, evFim, valTotal, servicos, pgto, dataEntrada, emitente, clausulas }) {
+function buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, evLocal, evData, evDataFim, evMultidia, evIni, evFim, valTotal, servicos, pgto, dataEntrada, emitente, clausulas, semRodape }) {
   emitente = emitente || _EMITENTES.nf;
   const _fmtEvData = fmtData(evData);
   const _fmtEvDataFim = evDataFim ? fmtData(evDataFim) : '';
@@ -6026,9 +6029,9 @@ function buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, e
 
   </div>
 
-  <div class="doc-footer" style="margin-top:24px">
+  ${semRodape ? '' : `<div class="doc-footer" style="margin-top:24px">
     <strong>${emitente.fone}</strong> &nbsp;•&nbsp; @audiodequalidade &nbsp;•&nbsp; Facebook.com/audiodequalidade &nbsp;•&nbsp; CNPJ ${emitente.cnpj}
-  </div>
+  </div>`}
 </div>
 </div>
 </body>
@@ -7058,6 +7061,7 @@ function coletarDadosContrato() {
     emitente:  _emitenteSel
   };
   if (window._contratoOverride) _dadosCtr.clausulas_custom = window._contratoOverride;
+  if (window._contratoSemRodape) _dadosCtr.sem_rodape = true;
   return _dadosCtr;
 }
 
@@ -7500,6 +7504,7 @@ function abrirContrato(id) {
     _ultimoContratoSalvoId = id;
     _contratoCarregadoId = id;
     _ctrCtDefinir(d.clausulas_custom || null);
+  _rodapeDefinir(!!d.sem_rodape);
     var btnSub = document.getElementById('btn-substituir-contrato');
     if (btnSub) btnSub.style.display = '';
     switchMain('contrato');
@@ -10046,7 +10051,8 @@ function _abrirModalAutentiqueDoCard(contratoId, dadosContrato, btnCard) {
         pgto:        pgtoTextoCard,
         dataEntrada: d.data_entrada || '',
         emitente:    _EMITENTES[d.emitente] || _EMITENTES.nf,
-        clausulas:   d.clausulas_custom || null
+        clausulas:   d.clausulas_custom || null,
+        semRodape:   !!d.sem_rodape
       });
 
       if (!htmlContrato) {
@@ -10848,6 +10854,20 @@ function _ctrRestaurar() {
   if (!db) { fim(); return; }
   db.collection('config').doc('contrato').delete().then(fim)
     .catch(function(e) { _ctrStatus('Erro: ' + e.message, '#e55'); });
+}
+
+// ── RODAPÉ DO CONTRATO (opção por contrato) ─────────────────────────────────────
+window._contratoSemRodape = window._contratoSemRodape || false;
+
+function _rodapeDefinir(v) {
+  window._contratoSemRodape = !!v;
+  var c = document.getElementById('ctr-sem-rodape');
+  if (c) c.checked = !!v;
+}
+
+function _rodapeToggle(v) {
+  window._contratoSemRodape = !!v;
+  _ctrCtRegerar();
 }
 
 // ── EDITAR ESTE CONTRATO (só o contrato atual; não mexe no modelo padrão) ────────
