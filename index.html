@@ -4307,6 +4307,10 @@ function buildDocHTML({ nome, evento, local, pessoas, dataFmt, dataEvento, multi
   .doc-footer { background: #1a1a1a; color: #888; text-align: center; font-size: 7.5pt; padding: 10px 22px; margin-top: 0; }
   .doc-footer strong { color: #C8A94A; }
 
+  /* QUEBRA DE PÁGINA: não corta blocos no meio; título fica junto do conteúdo */
+  .option-block, .detail-item, .pay-item, .client-box { break-inside: avoid; page-break-inside: avoid; }
+  .detail-title, .payment-title { break-after: avoid; page-break-after: avoid; }
+
   @media print {
     .page { margin: 0; padding: 0; }
     body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -5957,6 +5961,8 @@ function buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, e
   .cl-fixed.pg2 .cl-par { font-size:8pt; margin-bottom:6px; }
   .cl-par.indent { padding-left:14px; }
   .page-break { page-break-before:always; break-before:page; margin-top:0; }
+  .cl-titulo { break-after:avoid; page-break-after:avoid; }
+  .cl-par { break-inside:avoid; page-break-inside:avoid; }
 
   /* ── ASSINATURAS ── */
   .assinaturas { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin:52px 28px 8px; }
@@ -10895,27 +10901,67 @@ function _pvQuebrasAplicar(frameId) {
   try { doc = fr.contentDocument; } catch (e) { return; }
   if (!doc || !doc.body || !doc.head) return;
   doc.querySelectorAll('.pv-guia').forEach(function(n) { n.remove(); });
+  doc.querySelectorAll('.pv-push').forEach(function(n) { n.classList.remove('pv-push'); n.style.removeProperty('--pv-mt'); delete n._pvMt; });
   var antigo = doc.getElementById('pv-style'); if (antigo) antigo.remove();
   if (!window._pvQuebras || !fr.srcdoc) return;
 
   var st = doc.createElement('style');
   st.id = 'pv-style';
-  st.textContent = '@media print { .pv-guia { display: none !important; } } .pv-guia { pointer-events: none; }';
+  st.textContent = '@media print { .pv-guia { display: none !important; } } .pv-guia { pointer-events: none; } @media screen { .pv-push { margin-top: var(--pv-mt) !important; } }';
   doc.head.appendChild(st);
 
   var H = _PV_H;
   var topo = function(el) { return el.getBoundingClientRect().top + (doc.defaultView.pageYOffset || 0); };
 
-  // Quebras forçadas (ex.: cláusulas que começam em nova página): empurra até o início da próxima página
-  doc.querySelectorAll('.page-break').forEach(function(el) {
-    var sp = doc.createElement('div');
-    sp.className = 'pv-guia';
-    sp.style.cssText = 'height:0;margin:0;padding:0;border:0;';
-    el.parentNode.insertBefore(sp, el);
-    for (var k = 0; k < 4; k++) {
-      var r = topo(el) % H;
-      if (r < 0.5 || H - r < 0.5) break;
-      sp.style.height = ((parseFloat(sp.style.height) || 0) + (H - r)) + 'px';
+  var baixo = function(el) { return el.getBoundingClientRect().bottom + (doc.defaultView.pageYOffset || 0); };
+  // Blocos que o PDF não corta (e títulos que acompanham o conteúdo seguinte)
+  var proximo = function(el) {
+    if (el.classList.contains('cl-titulo') || el.classList.contains('detail-title')) return el.nextElementSibling;
+    if (el.classList.contains('payment-title')) { var g = el.nextElementSibling; return g && g.firstElementChild; }
+    return null;
+  };
+  var empurrar = function(x, delta) {
+    var g;
+    if (x._pvMt != null) g = x._pvMt;
+    else {
+      var m0 = parseFloat(doc.defaultView.getComputedStyle(x).marginTop) || 0;
+      var prev = x.previousElementSibling;
+      var mb = prev ? (parseFloat(doc.defaultView.getComputedStyle(prev).marginBottom) || 0) : 0;
+      g = Math.max(m0, mb);
+    }
+    g += delta;
+    x._pvMt = g;
+    x.style.setProperty('--pv-mt', g + 'px');
+    x.classList.add('pv-push');
+  };
+  var evitar = '.option-block, .detail-item, .pay-item, .client-box, .cl-par, .cl-titulo, .detail-title, .payment-title';
+
+  // Tudo em ordem de documento: cada ajuste desloca o que vem depois
+  doc.querySelectorAll('.page-break, ' + evitar).forEach(function(el) {
+    if (el.classList.contains('page-break')) {
+      // Quebra forçada (ex.: cláusula que começa em nova página): vai para o início da próxima página
+      var sp = doc.createElement('div');
+      sp.className = 'pv-guia';
+      sp.style.cssText = 'height:0;margin:0;padding:0;border:0;';
+      el.parentNode.insertBefore(sp, el);
+      for (var k = 0; k < 4; k++) {
+        var r = topo(el) % H;
+        if (r < 0.5 || H - r < 0.5) break;
+        sp.style.height = ((parseFloat(sp.style.height) || 0) + (H - r)) + 'px';
+      }
+      return;
+    }
+    for (var j = 0; j < 3; j++) {
+      var t = topo(el), nx = proximo(el), b = baixo(nx || el);
+      if (b - t >= H - 1) break; // maior que uma página: o navegador corta mesmo
+      var pt = Math.floor(t / H), pb = Math.floor((b - 0.5) / H);
+      if (pt === pb) break;
+      var delta = (pt + 1) * H - t;
+      var grupo = [el];
+      if (el.classList.contains('pay-item')) {
+        grupo = Array.prototype.filter.call(el.parentNode.children, function(x) { return Math.abs(topo(x) - t) < 1; });
+      }
+      grupo.forEach(function(x) { empurrar(x, delta); });
     }
   });
 
