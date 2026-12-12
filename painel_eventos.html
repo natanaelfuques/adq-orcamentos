@@ -3194,11 +3194,11 @@ function abrirPainelAdmin() {
           </div>\
           <div style="background:#111;border:1px solid #2a2a2a;border-radius:6px;padding:16px 18px">\
             <div style="font-family:\'Barlow Condensed\',sans-serif;font-size:0.78rem;font-weight:700;color:#7B22B8;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px">Adicionar veículo</div>\
-            <div style="font-size:0.68rem;color:#555;line-height:1.5;margin-bottom:14px">Carregue uma imagem (fundo preto ou branco) — ela será recortada e otimizada automaticamente.</div>\
+            <div style="font-size:0.68rem;color:#555;line-height:1.5;margin-bottom:14px">Carregue uma imagem (fundo liso, de qualquer cor) — ela será recortada e otimizada automaticamente.</div>\
             <div id="adm-veic-dropzone" onclick="document.getElementById(\'adm-veic-file\').click()" style="border:2px dashed #2a2a2a;border-radius:6px;padding:20px;text-align:center;cursor:pointer;transition:border-color 0.2s;margin-bottom:12px">\
               <svg width="28" height="20" viewBox="0 0 36 24" fill="none" stroke="#444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="8" width="34" height="13" rx="3"/><path d="M4 8V7a3 3 0 0 1 3-3h10a3 3 0 0 1 2.8 2l1.2 2"/><circle cx="9" cy="21" r="2.5"/><circle cx="27" cy="21" r="2.5"/></svg>\
               <div style="font-size:0.7rem;color:#444;margin-top:8px">Clique para selecionar imagem</div>\
-              <div style="font-size:0.62rem;color:#333;margin-top:3px">PNG, JPG — fundo preto ou branco</div>\
+              <div style="font-size:0.62rem;color:#333;margin-top:3px">PNG, JPG — fundo liso</div>\
             </div>\
             <input id="adm-veic-file" type="file" accept="image/*" style="display:none" onchange="_admVeicPreview(this)" />\
             <div id="adm-veic-preview-area" style="display:none;margin-bottom:12px">\
@@ -3475,25 +3475,77 @@ function _admVeicPreview(input) {
   reader.onload = function(e) {
     var img = new Image();
     img.onload = function() {
-      // Detectar cor de fundo: pegar pixel do canto superior esquerdo
+      // Reduz para resolução de trabalho (saída final é no máx. 240px)
+      var scale = Math.min(1, 720 / img.width);
+      var w = Math.max(1, Math.round(img.width * scale));
+      var h = Math.max(1, Math.round(img.height * scale));
       var canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
+      canvas.width = w;
+      canvas.height = h;
       var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      var px = ctx.getImageData(0, 0, 1, 1).data;
-      var bgDark = (px[0] + px[1] + px[2]) < 120; // fundo escuro
-      // Remover fundo
-      var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+      var imgData = ctx.getImageData(0, 0, w, h);
       var d = imgData.data;
-      for (var i = 0; i < d.length; i += 4) {
-        var r = d[i], g = d[i+1], b = d[i+2];
-        var brightness = r + g + b;
-        if (bgDark ? brightness < 90 : brightness > 660) {
-          d[i+3] = 0; // transparente
-        } else if (bgDark ? brightness < 150 : brightness > 600) {
-          // suavizar borda
-          d[i+3] = Math.round(bgDark ? (brightness - 90) / 60 * 255 : (660 - brightness) / 60 * 255);
+      // Cor de fundo = mediana dos pixels da borda
+      var rs = [], gs = [], bs = [];
+      function addB(x, y) { var p = (y * w + x) * 4; rs.push(d[p]); gs.push(d[p+1]); bs.push(d[p+2]); }
+      for (var bx = 0; bx < w; bx++) { addB(bx, 0); addB(bx, h - 1); }
+      for (var by = 0; by < h; by++) { addB(0, by); addB(w - 1, by); }
+      function med(a) { a.sort(function(p, q) { return p - q; }); return a[a.length >> 1]; }
+      var bgR = med(rs), bgG = med(gs), bgB = med(bs);
+      var bgN = bgR * bgR + bgG * bgG + bgB * bgB || 1;
+      // Distância ao fundo, tolerando sombras (mesma cor, mais escura)
+      var T = 26, N = w * h;
+      var dist = new Float32Array(N);
+      for (var i = 0; i < N; i++) {
+        var r = d[i*4], g = d[i*4+1], b = d[i*4+2];
+        var k = (r * bgR + g * bgG + b * bgB) / bgN;
+        k = k < 0.55 ? 0.55 : (k > 1.05 ? 1.05 : k);
+        var dr = r - k * bgR, dg = g - k * bgG, db = b - k * bgB;
+        dist[i] = Math.sqrt(dr * dr + dg * dg + db * db);
+      }
+      // Flood fill a partir das bordas (só remove fundo conectado à borda)
+      var isBg = new Uint8Array(N);
+      var stack = [];
+      function seed(p) { if (!isBg[p] && dist[p] < T) { isBg[p] = 1; stack.push(p); } }
+      for (var sx = 0; sx < w; sx++) { seed(sx); seed((h - 1) * w + sx); }
+      for (var sy = 0; sy < h; sy++) { seed(sy * w); seed(sy * w + w - 1); }
+      while (stack.length) {
+        var p = stack.pop(), px = p % w, py = (p - px) / w;
+        if (px > 0) seed(p - 1);
+        if (px < w - 1) seed(p + 1);
+        if (py > 0) seed(p - w);
+        if (py < h - 1) seed(p + w);
+      }
+      // Remove "buracos" grandes com cor de fundo (ex.: vão sob o veículo)
+      var minA = Math.max(30, Math.round(0.0005 * N));
+      var seen = new Uint8Array(N);
+      for (var q0 = 0; q0 < N; q0++) {
+        if (isBg[q0] || seen[q0] || dist[q0] >= T) continue;
+        var comp = [q0]; seen[q0] = 1;
+        for (var ci = 0; ci < comp.length; ci++) {
+          var cp = comp[ci], cx = cp % w, cy = (cp - cx) / w;
+          var nbs = [];
+          if (cx > 0) nbs.push(cp - 1);
+          if (cx < w - 1) nbs.push(cp + 1);
+          if (cy > 0) nbs.push(cp - w);
+          if (cy < h - 1) nbs.push(cp + w);
+          for (var ni = 0; ni < nbs.length; ni++) {
+            var np = nbs[ni];
+            if (!isBg[np] && !seen[np] && dist[np] < T) { seen[np] = 1; comp.push(np); }
+          }
+        }
+        if (comp.length >= minA) { for (var cj = 0; cj < comp.length; cj++) isBg[comp[cj]] = 1; }
+      }
+      // Aplica transparência (cores do veículo permanecem intactas) e suaviza só a borda
+      for (var j = 0; j < N; j++) {
+        if (isBg[j]) { d[j*4+3] = 0; continue; }
+        var jx = j % w, jy = (j - jx) / w;
+        var edge = (jx > 0 && isBg[j-1]) || (jx < w-1 && isBg[j+1]) || (jy > 0 && isBg[j-w]) || (jy < h-1 && isBg[j+w]);
+        if (edge) {
+          var t = (dist[j] - T) / 30;
+          d[j*4+3] = Math.round(255 * (t < 0 ? 0 : (t > 1 ? 1 : t)));
         }
       }
       ctx.putImageData(imgData, 0, 0);
