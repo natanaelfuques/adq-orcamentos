@@ -4122,7 +4122,7 @@ function aplicarOpcaoSelecionada() {
   };
 
   if (op.tipo === 'detalhado') {
-    op.itens.forEach(it => addItem(it.titulo + ': ' + it.desc));
+    op.itens.forEach(it => addItem(it.titulo + ': ' + String(it.desc || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('; ')));
     const total = op.itens.reduce((s, it) => s + parseBRL(it.valor), 0);
     document.getElementById('val_total').value = formatBRL(total);
   } else {
@@ -5909,6 +5909,7 @@ function buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, e
 <title>Contrato – ${cliNome} – ${_fmtEvData}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap');
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:'Calibri', 'Carlito', 'Segoe UI', Arial, sans-serif; font-size:10.5pt; color:#1a1a1a; background:#fff; }
   .page { width:210mm; min-height:297mm; margin:0 auto; display:flex; flex-direction:column; }
@@ -5933,6 +5934,7 @@ function buildContrato({ cliNome, cliLinha, cliEmail, cliFone, evNome, evResp, e
   .cl1-inciso { padding:9px 0; border-bottom:1px solid #ebebeb; }
   .cl1-inciso:last-child { border-bottom:none; padding-bottom:5px; }
   .cl1-inciso strong { font-family:'Open Sans',sans-serif; font-size:9pt; color:#1a1a1a; }
+  .cl1-inciso { break-inside:avoid; page-break-inside:avoid; }
 
   /* ── GRID DO EVENTO ── */
   .ev-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px 24px; margin:7px 0 8px; }
@@ -10934,7 +10936,7 @@ function _pvQuebrasAplicar(frameId) {
     x.style.setProperty('--pv-mt', g + 'px');
     x.classList.add('pv-push');
   };
-  var evitar = '.option-block, .detail-item, .pay-item, .client-box, .cl-par, .cl-titulo, .detail-title, .payment-title';
+  var evitar = '.option-block, .detail-item, .pay-item, .client-box, .cl1-inciso, .cl-par, .cl-titulo, .detail-title, .payment-title';
 
   // Tudo em ordem de documento: cada ajuste desloca o que vem depois
   doc.querySelectorAll('.page-break, ' + evitar).forEach(function(el) {
